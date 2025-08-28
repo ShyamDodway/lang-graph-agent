@@ -1,0 +1,104 @@
+# config.yaml
+agent:
+  name: Langie
+  description: Lang Graph Agent modeling customer support workflows.
+
+input_schema:
+  type: object
+  required: [customer_name, email, query, priority, ticket_id]
+  properties:
+    customer_name: { type: string }
+    email: { type: string }
+    query: { type: string }
+    priority: { type: string, enum: [low, medium, high] }
+    ticket_id: { type: string }
+
+policy:
+  decide_threshold: 90   # escalate if best solution score < 90
+
+stages:
+  - id: INTAKE
+    display_name: "INTAKE 📥"
+    mode: deterministic
+    prompt: "accept_payload: capture incoming payload"
+    abilities:
+      - { name: accept_payload, mcp: COMMON }
+
+  - id: UNDERSTAND
+    display_name: "UNDERSTAND 🧠"
+    mode: deterministic
+    prompt: "parse_request_text (COMMON), extract_entities (ATLAS)"
+    abilities:
+      - { name: parse_request_text, mcp: COMMON }
+      - { name: extract_entities, mcp: ATLAS }
+
+  - id: PREPARE
+    display_name: "PREPARE 🛠️"
+    mode: deterministic
+    prompt: "normalize_fields, enrich_records, add_flags_calculations"
+    abilities:
+      - { name: normalize_fields, mcp: COMMON }
+      - { name: enrich_records, mcp: ATLAS }
+      - { name: add_flags_calculations, mcp: COMMON }
+
+  - id: ASK
+    display_name: "ASK ❓"
+    mode: human
+    prompt: "clarify_question (human-in-loop)"
+    abilities:
+      - { name: clarify_question, mcp: ATLAS }
+
+  - id: WAIT
+    display_name: "WAIT ⏳"
+    mode: deterministic
+    prompt: "extract_answer (ATLAS) then store_answer (COMMON)"
+    abilities:
+      - { name: extract_answer, mcp: ATLAS }
+      - { name: store_answer, mcp: COMMON }
+
+  - id: RETRIEVE
+    display_name: "RETRIEVE 📚"
+    mode: deterministic
+    prompt: "knowledge_base_search (ATLAS) then store_data (COMMON)"
+    abilities:
+      - { name: knowledge_base_search, mcp: ATLAS }
+      - { name: store_data, mcp: COMMON }
+
+  - id: DECIDE
+    display_name: "DECIDE ⚖️"
+    mode: non-deterministic
+    prompt: "solution_evaluation (COMMON); if score < policy.decide_threshold => escalation_decision (ATLAS); update_payload (COMMON)"
+    abilities:
+      - { name: solution_evaluation, mcp: COMMON }
+      - { name: escalation_decision, mcp: ATLAS }
+      - { name: update_payload, mcp: COMMON }
+
+  - id: UPDATE
+    display_name: "UPDATE 🔄"
+    mode: deterministic
+    prompt: "update_ticket, close_ticket (ATLAS)"
+    abilities:
+      - { name: update_ticket, mcp: ATLAS }
+      - { name: close_ticket, mcp: ATLAS }
+
+  - id: CREATE
+    display_name: "CREATE ✍️"
+    mode: deterministic
+    prompt: "response_generation (COMMON)"
+    abilities:
+      - { name: response_generation, mcp: COMMON }
+
+  - id: DO
+    display_name: "DO 🏃"
+    mode: deterministic
+    prompt: "execute_api_calls, trigger_notifications (ATLAS)"
+    abilities:
+      - { name: execute_api_calls, mcp: ATLAS }
+      - { name: trigger_notifications, mcp: ATLAS }
+
+  - id: COMPLETE
+    display_name: "COMPLETE ✅"
+    mode: deterministic
+    prompt: "output_payload (COMMON)"
+    abilities:
+      - { name: output_payload, mcp: COMMON }
